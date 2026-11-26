@@ -4,6 +4,7 @@ import { getAppInfo } from '../../core/app-info'
 import { bindingFor } from '../../core/commands/bindings'
 import { executeCommand } from '../../core/commands/execute'
 import { commandRegistry } from '../../core/commands/registry'
+import type { Command } from '../../core/commands/types'
 import { useDialogStore } from '../../core/dialog/store'
 import { useSettingsStore } from '../../core/settings/store'
 import { useUiStore } from '../../core/ui/store'
@@ -28,6 +29,25 @@ export function useGlobalKeybindings(): void {
   const platform = getAppInfo().platform
 
   useEffect(() => {
+    const entries = commandRegistry
+      .list()
+      .map((command) => {
+        const binding = bindingFor(command, keybindings)
+        if (!binding) {
+          return null
+        }
+        return { command, binding, parsed: parseKeybinding(binding) }
+      })
+      .filter(
+        (
+          entry
+        ): entry is {
+          command: Command<unknown>
+          binding: string
+          parsed: ReturnType<typeof parseKeybinding>
+        } => Boolean(entry)
+      )
+
     const handler = (event: KeyboardEvent): void => {
       if (
         event.defaultPrevented ||
@@ -42,12 +62,10 @@ export function useGlobalKeybindings(): void {
         return
       }
       const editable = isEditableTarget(event.target)
-      for (const command of commandRegistry.list()) {
-        const binding = bindingFor(command, keybindings)
-        if (!binding || !keybindingMatches(event, binding, platform)) {
+      for (const { command, binding, parsed } of entries) {
+        if (!keybindingMatches(event, binding, platform)) {
           continue
         }
-        const parsed = parseKeybinding(binding)
         if (editable && parsed && !parsed.ctrl && !parsed.meta && !parsed.alt && !parsed.usesMod) {
           continue
         }

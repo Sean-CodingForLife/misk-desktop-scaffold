@@ -10,6 +10,7 @@ import type {
 } from '@shared/ipc/contract'
 import { AppError } from '@shared/ipc/errors'
 import { type BrowserWindow, dialog, shell } from 'electron'
+import { writeFileAtomic } from './fs-utils'
 
 interface HandleRecord {
   path: string
@@ -91,7 +92,7 @@ export class FilesService {
       return null
     }
     const encoding = input.encoding ?? 'utf8'
-    await fs.writeFile(result.filePath, Buffer.from(input.content, encoding))
+    await writeFileAtomic(result.filePath, Buffer.from(input.content, encoding))
     return this.createHandle(result.filePath, 'file')
   }
 
@@ -102,7 +103,9 @@ export class FilesService {
   ): Promise<FileContent> {
     const record = this.resolve(handle)
     const stat = await fs.stat(record.path)
-    const limit = Math.min(maxBytes, stat.size)
+    const maxAllowed = 10 * 1024 * 1024
+    const requested = Math.min(maxBytes ?? 1024 * 1024, maxAllowed)
+    const limit = Math.min(requested, stat.size)
     const buffer = Buffer.alloc(Math.max(0, limit))
     if (limit > 0) {
       const file = await fs.open(record.path, 'r')
@@ -130,7 +133,7 @@ export class FilesService {
       throw new AppError('E_PERMISSION', 'Cannot write to a directory handle')
     }
     const buffer = Buffer.from(content, encoding)
-    await fs.writeFile(record.path, buffer)
+    await writeFileAtomic(record.path, buffer)
     return { size: buffer.byteLength }
   }
 

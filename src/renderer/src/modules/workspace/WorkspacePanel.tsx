@@ -22,11 +22,13 @@ import {
 import { type MouseEvent, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+const CODE_FILE_PATTERN = /\\.(ts|tsx|js|jsx|json|css|html|md|yml|yaml)$/i
+
 function FileIcon({ path }: { path: string }) {
   if (isImagePath(path)) {
     return <FileImage size={14} className="tree-icon" />
   }
-  if (/\.(ts|tsx|js|jsx|json|css|html|md|yml|yaml)$/i.test(path)) {
+  if (CODE_FILE_PATTERN.test(path)) {
     return <FileCode2 size={14} className="tree-icon" />
   }
   return <FileText size={14} className="tree-icon" />

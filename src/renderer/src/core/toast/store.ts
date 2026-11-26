@@ -14,6 +14,7 @@ interface ToastState {
 }
 
 let sequence = 0
+const timers = new Map<string, number>()
 
 export const useToastStore = create<ToastState>((set) => ({
   toasts: [],
@@ -21,11 +22,18 @@ export const useToastStore = create<ToastState>((set) => ({
     sequence += 1
     const id = `toast-${Date.now()}-${sequence}`
     set((state) => ({ toasts: [...state.toasts.slice(-4), { id, message, kind }] }))
-    setTimeout(() => {
+    const timer = window.setTimeout(() => {
+      timers.delete(id)
       set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }))
     }, 4200)
+    timers.set(id, timer)
   },
   dismiss: (id) => {
+    const timer = timers.get(id)
+    if (timer !== undefined) {
+      window.clearTimeout(timer)
+      timers.delete(id)
+    }
     set((state) => ({ toasts: state.toasts.filter((toast) => toast.id !== id) }))
   }
 }))

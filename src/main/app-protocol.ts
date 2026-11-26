@@ -1,6 +1,7 @@
 import { promises as fs } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import { APP_CONFIG } from '@shared/app-config'
+import { mimeForPath } from '@shared/mime'
 import { protocol } from 'electron'
 
 const RENDERER_ROOT = join(__dirname, '../renderer')
@@ -43,34 +44,6 @@ export function cspFor(dev: boolean): string {
   ].join('; ')
 }
 
-function mimeFor(file: string): string {
-  const extension = file.slice(file.lastIndexOf('.') + 1).toLowerCase()
-  switch (extension) {
-    case 'html':
-      return 'text/html; charset=utf-8'
-    case 'js':
-      return 'text/javascript; charset=utf-8'
-    case 'css':
-      return 'text/css; charset=utf-8'
-    case 'json':
-      return 'application/json; charset=utf-8'
-    case 'svg':
-      return 'image/svg+xml'
-    case 'png':
-      return 'image/png'
-    case 'ico':
-      return 'image/x-icon'
-    case 'woff2':
-      return 'font/woff2'
-    case 'woff':
-      return 'font/woff'
-    case 'map':
-      return 'application/json; charset=utf-8'
-    default:
-      return 'application/octet-stream'
-  }
-}
-
 export function installAppProtocol(): void {
   protocol.handle('app', async (request) => {
     try {
@@ -86,7 +59,7 @@ export function installAppProtocol(): void {
       const data = await fs.readFile(target)
       return new Response(new Uint8Array(data), {
         headers: {
-          'content-type': mimeFor(target),
+          'content-type': mimeForPath(target),
           'content-security-policy': cspFor(false)
         }
       })

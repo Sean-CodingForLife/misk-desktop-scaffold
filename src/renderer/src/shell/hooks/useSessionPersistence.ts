@@ -29,4 +29,16 @@ export function useSessionPersistence(): void {
       }
     }
   }, [activeKey, hydrated, tabs])
+
+  useEffect(() => {
+    return () => {
+      if (timer.current !== null) {
+        window.clearTimeout(timer.current)
+        timer.current = null
+        void window.misk.session.patch(sessionSnapshot()).catch((error) => {
+          console.error('[session] failed to persist', error)
+        })
+      }
+    }
+  }, [])
 }

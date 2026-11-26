@@ -40,8 +40,14 @@ export function resolveInside(root: string, relative: string): string {
  * Resolves symlinks and verifies the real target is still inside the root.
  * For new files, the parent directory is resolved and the basename appended.
  */
+const realRootCache = new Map<string, string>()
+
 export async function assertRealInside(root: string, target: string): Promise<string> {
-  const realRoot = await fs.realpath(root)
+  let realRoot = realRootCache.get(root)
+  if (!realRoot) {
+    realRoot = await fs.realpath(root)
+    realRootCache.set(root, realRoot)
+  }
   let realTarget: string
   try {
     realTarget = await fs.realpath(target)

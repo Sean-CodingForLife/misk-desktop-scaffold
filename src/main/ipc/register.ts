@@ -14,6 +14,7 @@ import { logger } from '../app/logging'
 import { showNotification } from '../app/notifications'
 import type { AppContext } from '../context'
 import { assertTrustedSender, openExternalUrl } from '../security'
+import { writeFileAtomic } from '../services/fs-utils'
 
 type Handler<C extends Channel> = (input: InputOf<C>) => OutputOf<C> | Promise<OutputOf<C>>
 
@@ -70,11 +71,7 @@ export function registerIpc(context: AppContext): void {
       if (result.canceled || !result.filePath) {
         return { canceled: true }
       }
-      await fs.writeFile(
-        result.filePath,
-        `${JSON.stringify(context.settings.get(), null, 2)}\n`,
-        'utf8'
-      )
+      await writeFileAtomic(result.filePath, `${JSON.stringify(context.settings.get(), null, 2)}\n`)
       return { canceled: false, path: result.filePath }
     }),
     define('settings:import', async () => {

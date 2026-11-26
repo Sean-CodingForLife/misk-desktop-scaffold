@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { type Dirent, type FSWatcher, promises as fs, type Stats, watch as watchFs } from 'node:fs'
+import { type Dirent, type FSWatcher, promises as fs, watch as watchFs } from 'node:fs'
 import { basename, join } from 'node:path'
 import {
   MAX_RECENT_WORKSPACES,
@@ -114,22 +114,27 @@ export class WorkspaceService {
     await assertRealInside(record.root, target)
     const entries = await fs.readdir(target, { withFileTypes: true })
     const showHidden = this.settings.get().workspace.showHidden
+    const visibleEntries = entries.filter((entry) => showHidden || !entry.name.startsWith('.'))
     const result: WorkspaceEntry[] = []
-    let truncated = false
-    for (const entry of entries) {
+    const cappedEntries = visibleEntries.slice(0, WORKSPACE_LIST_LIMIT)
+    const stats = await Promise.all(
+      cappedEntries.map(async (entry) => {
+        try {
+          return await fs.stat(join(target, entry.name))
+        } catch {
+          return null
+        }
+      })
+    )
+    let truncated = visibleEntries.length > WORKSPACE_LIST_LIMIT
+    for (let index = 0; index < cappedEntries.length; index += 1) {
       if (result.length >= WORKSPACE_LIST_LIMIT) {
         truncated = true
         break
       }
-      const hidden = entry.name.startsWith('.')
-      if (hidden && !showHidden) {
-        continue
-      }
-      const absolute = join(target, entry.name)
-      let stat: Stats
-      try {
-        stat = await fs.stat(absolute)
-      } catch {
+      const entry = cappedEntries[index]
+      const stat = stats[index]
+      if (!entry || !stat) {
         continue
       }
       if (!stat.isDirectory() && !stat.isFile()) {
@@ -141,8 +146,11 @@ export class WorkspaceService {
         kind: stat.isDirectory() ? 'directory' : 'file',
         size: stat.size,
         mtimeMs: stat.mtimeMs,
-        hidden
+        hidden: entry.name.startsWith('.')
       })
+    }
+    if (result.length >= WORKSPACE_LIST_LIMIT) {
+      truncated = true
     }
     result.sort((a, b) => {
       if (a.kind !== b.kind) {
@@ -192,12 +200,17 @@ export class WorkspaceService {
       return []
     }
     const showHidden = this.settings.get().workspace.showHidden
-    const ignore = new Set([...IGNORE_FALLBACK, ...this.settings.get().workspace.ignore])
+    const ignore = new Set(IGNORE_FALLBACK)
+    for (const item of this.settings.get().workspace.ignore) {
+      ignore.add(item)
+    }
     const results: string[] = []
     const queue: string[] = ['']
+    let queueIndex = 0
     let scanned = 0
-    while (queue.length > 0 && scanned < WORKSPACE_SCAN_LIMIT && results.length < limit) {
-      const current = queue.shift() ?? ''
+    while (queueIndex < queue.length && scanned < WORKSPACE_SCAN_LIMIT && results.length < limit) {
+      const current = queue[queueIndex] ?? ''
+      queueIndex += 1
       const target = resolveInside(record.root, current)
       let entries: Dirent[]
       try {
@@ -285,7 +298,9 @@ export class WorkspaceService {
   reveal(id: string, path: string): void {
     const record = this.requireRecord(id)
     const target = resolveInside(record.root, path)
-    shell.showItemInFolder(target)
+    void assertRealInside(record.root, target)
+      .then(() => shell.showItemInFolder(target))
+      .catch(() => undefined)
   }
 
   async openExternal(id: string, path: string): Promise<void> {

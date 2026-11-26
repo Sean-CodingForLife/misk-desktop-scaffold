@@ -4,6 +4,7 @@ import type { AppInfo, ExportResult } from '@shared/ipc/contract'
 import type { AppSession } from '@shared/session/schema'
 import type { AppSettings } from '@shared/settings/schema'
 import { app, type BrowserWindow, dialog } from 'electron'
+import { writeFileAtomic } from './fs-utils'
 import type { SessionService } from './session'
 import type { SettingsService } from './settings'
 
@@ -47,14 +48,26 @@ export class DiagnosticsService {
       snapshot,
       logTail: logs
     }
-    await fs.writeFile(result.filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+    await writeFileAtomic(result.filePath, `${JSON.stringify(payload, null, 2)}\n`)
     return { canceled: false, path: result.filePath }
   }
 
   private async readLogTail(): Promise<string> {
+    const file = join(app.getPath('logs'), 'main.log')
     try {
-      const raw = await fs.readFile(join(app.getPath('logs'), 'main.log'), 'utf8')
-      return raw.split(/\r?\n/).slice(-500).join('\n')
+      const stat = await fs.stat(file)
+      const readSize = Math.min(stat.size, 256 * 1024)
+      if (readSize === 0) {
+        return ''
+      }
+      const buffer = Buffer.alloc(readSize)
+      const handle = await fs.open(file, 'r')
+      try {
+        await handle.read(buffer, 0, readSize, stat.size - readSize)
+      } finally {
+        await handle.close()
+      }
+      return buffer.toString('utf8').split(/\r?\n/).slice(-500).join('\n')
     } catch {
       return ''
     }

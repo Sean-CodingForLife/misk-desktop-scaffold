@@ -51,8 +51,12 @@ export function CommandPalette() {
       .sort((a, b) => a.title.localeCompare(b.title))
   }, [info.platform, localize, settings.keybindings, t])
 
+  const commandById = useMemo(
+    () => new Map(commands.map((command) => [command.id, command])),
+    [commands]
+  )
   const recent = settings.commands.recent
-    .map((id) => commands.find((command) => command.id === id))
+    .map((id) => commandById.get(id))
     .filter((command): command is PaletteCommand => Boolean(command))
 
   const groups = useMemo(() => {

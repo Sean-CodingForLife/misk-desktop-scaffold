@@ -11,11 +11,6 @@ async function performWrite(file: string, data: string | Buffer): Promise<void> 
   const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`
   try {
     await fs.writeFile(temporary, data)
-    try {
-      await fs.copyFile(file, `${file}.bak`)
-    } catch {
-      // No previous file to back up.
-    }
     await fs.rename(temporary, file)
   } catch (error) {
     await fs.unlink(temporary).catch(() => undefined)
